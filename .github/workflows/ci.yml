@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run ruff check . && pipx run ruff format --check .
+      - run: python3 -m unittest discover -s test
+      - timeout-minutes: 8
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq obs-studio xvfb openbox xdotool imagemagick fonts-dejavu python3-venv > /dev/null
+      - name: Ask in the real OBS Studio
+        run: e2e/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Add the file in OBS Studio with Tools, Scripts." automatio-obs.py
+        env:
+          GH_TOKEN: ${{ github.token }}
