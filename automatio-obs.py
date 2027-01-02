@@ -3,6 +3,7 @@
 import json
 import os
 import queue
+import re
 import threading
 import time
 import urllib.error
@@ -53,9 +54,19 @@ def call(key, path, body=None):
         raise ApiError("Could not reach Automatio") from None
 
 
+# An agent can begin with a remark about its work. This line separates that from the answer.
+LINE = re.compile(r"^[ \t*`]*={3,}[ \t]*TEXT[ \t]*={3,}[ \t*`]*\r?$", re.M | re.I)
+
+
+def text_only(answer):
+    """The answer without a remark before it. An answer without the line counts as a whole."""
+    before, *after = LINE.split(answer, maxsplit=1)
+    return "".join(after).strip() or before.strip()
+
+
 def goal(task, words):
     limit = f", in at most {words} words" if words else ""
-    return f"{task.strip()}\n\nThe answer is shown on screen in a video. Give only the answer, as plain text without Markdown and without links{limit}."
+    return f"{task.strip()}\n\nThe answer is shown on screen in a video. Give only the answer, as plain text without Markdown and without links{limit}. Write a line that holds only === TEXT === directly before the answer: what stands above that line is not shown."
 
 
 def run(key, text, is_wanted, pause=time.sleep):
@@ -86,7 +97,7 @@ def run(key, text, is_wanted, pause=time.sleep):
         raise ApiError("The agent has a question. Answer it on automatio.ai")
     if task["status"] == "cancelled":
         raise ApiError("The task was stopped")
-    answer = (task.get("result") or "").strip()
+    answer = text_only(task.get("result") or "")
     if task["status"] != "completed" or not answer:
         raise ApiError(answer or task.get("resultWithheld") or "The task ended without an answer")
     return answer

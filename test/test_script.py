@@ -30,6 +30,10 @@ class RunTest(unittest.TestCase):
 
     def test_a_task_from_start_to_answer(self):
         self.assertEqual(self.go((200, RUNNING), (200, RUNNING), (200, {**RUNNING, "status": "completed", "result": " 33.1 "})), "33.1")
+        self.assertEqual(
+            self.go((200, {**RUNNING, "status": "completed", "result": "I have the facts. Here is the text:\n\n=== TEXT ===\n\n33.1\n"})),
+            "33.1",
+        )
         method, path, key, body = self.server.calls[0]
         self.assertEqual((method, path, key), ("POST", "/api/v1/agent", "Bearer test-key"))
         self.assertTrue(body["goal"].startswith("Newest version of OBS?\n\n"))
